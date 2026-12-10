@@ -2,6 +2,7 @@ using System;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
+using Il2CppInterop.Runtime;
 
 namespace AlibabaTreasure.Client;
 
@@ -34,22 +35,27 @@ internal static class TooltipPatch
             }
 
             var isPass = TreasureIds.IsPass(template.KeyId);
-            item.Attributes.RemoveAll(attribute =>
-                attribute.Id is EItemAttributeId id && (id == EItemAttributeId.Keys || id == EItemAttributeId.KeyUses));
+            for (var i = item.Attributes.Count - 1; i >= 0; i--)
+            {
+                if (item.Attributes[i].Id?.ToString() is nameof(EItemAttributeId.Keys) or nameof(EItemAttributeId.KeyUses))
+                {
+                    item.Attributes.RemoveAt(i);
+                }
+            }
 
-            item.Attributes.Add(new ItemAttribute(EItemAttributeId.Keys)
+            item.Attributes.Add(new ItemAttribute(Boxed(EItemAttributeId.Keys))
             {
                 Name = EItemAttributeId.Keys.GetName(),
-                StringValue = () => __instance.KeycardType(template.MaximumNumberOfUsage),
-                DisplayType = () => EItemAttributeDisplayType.Compact,
+                StringValue = (Func<string>)(() => __instance.KeycardType(template.MaximumNumberOfUsage)),
+                DisplayType = (Func<EItemAttributeDisplayType>)(() => EItemAttributeDisplayType.Compact),
             });
 
-            item.Attributes.Add(new ItemAttribute(EItemAttributeId.KeyUses)
+            item.Attributes.Add(new ItemAttribute(Boxed(EItemAttributeId.KeyUses))
             {
                 Name = EItemAttributeId.KeyUses.GetName(),
-                DisplayNameFunc = isPass ? () => Loc.L("남은 입장 횟수", "Entries left") : null,
-                StringValue = () => UsesText(__instance, template, isPass),
-                DisplayType = () => EItemAttributeDisplayType.Compact,
+                DisplayNameFunc = isPass ? (Func<string>)(() => Loc.L("남은 입장 횟수", "Entries left")) : null,
+                StringValue = (Func<string>)(() => UsesText(__instance, template, isPass)),
+                DisplayType = (Func<EItemAttributeDisplayType>)(() => EItemAttributeDisplayType.Compact),
             });
         }
         catch (Exception ex)
@@ -57,6 +63,10 @@ internal static class TooltipPatch
             TreasurePlugin.Log?.LogWarning($"Tooltip rewrite failed: {ex.Message}");
         }
     }
+
+    // The game keeps the id as a boxed enum.
+    private static Il2CppSystem.Enum Boxed(EItemAttributeId id) =>
+        Il2CppSystem.Enum.ToObject(Il2CppType.Of<EItemAttributeId>(), (int)id).Cast<Il2CppSystem.Enum>();
 
     private static string UsesText(KeyComponent key, IKeyComponentTemplate template, bool isPass)
     {

@@ -46,12 +46,9 @@ internal static class TreasureLocks
             if (Singleton<ItemFactory>.Instantiated
                 && Singleton<ItemFactory>.Instance.ItemTemplates.TryGetValue(keyTemplateId, out var template))
             {
-                return template switch
-                {
-                    KeycardTemplate => TreasureIds.KeycardId,
-                    KeyTemplate => TreasureIds.KeyId,
-                    _ => null,
-                };
+                return Il2.Is<KeycardTemplate>(template) ? TreasureIds.KeycardId
+                    : Il2.Is<KeyTemplate>(template) ? TreasureIds.KeyId
+                    : null;
             }
         }
         catch (Exception)
@@ -69,12 +66,12 @@ internal static class TreasureLocks
     /// </summary>
     public static bool Opens(string treasureId, WorldInteractiveObject? lockObject)
     {
-        if (lockObject is null || string.IsNullOrEmpty(lockObject.KeyId))
+        if (lockObject == null || string.IsNullOrEmpty(lockObject.KeyId))
         {
             return false;
         }
 
-        var wanted = lockObject is KeycardDoor
+        var wanted = Il2.Is<KeycardDoor>(lockObject)
             ? TreasureIds.KeycardId
             : TreasureFor(lockObject.KeyId, unknownIsKey: true);
         return treasureId == wanted;
@@ -93,7 +90,7 @@ internal static class GetKeyPatch
     [HarmonyPostfix]
     private static void Postfix(PlayerOwner __instance, WorldInteractiveObject worldInteractiveObject, ref KeyComponent __result)
     {
-        if (__result != null || worldInteractiveObject is null || string.IsNullOrEmpty(worldInteractiveObject.KeyId))
+        if (__result != null || worldInteractiveObject == null || string.IsNullOrEmpty(worldInteractiveObject.KeyId))
         {
             return;
         }
@@ -106,14 +103,14 @@ internal static class GetKeyPatch
                 return;
             }
 
-            __result = equipment.GetItemComponentsInChildren<KeyComponent>(onlyMerged: false)
+            __result = equipment.GetItemComponentsInChildren<KeyComponent>(onlyMerged: false).ToManagedList()
                 .FirstOrDefault(key => key.Template != null
                     && TreasureIds.IsTreasure(key.Template.KeyId)
                     && TreasureLocks.Opens(key.Template.KeyId, worldInteractiveObject));
 
             if (Dbg.On)
             {
-                var wanted = worldInteractiveObject is KeycardDoor
+                var wanted = Il2.Is<KeycardDoor>(worldInteractiveObject)
                     ? TreasureIds.KeycardId
                     : TreasureLocks.TreasureFor(worldInteractiveObject.KeyId, unknownIsKey: true);
                 Dbg.Once("lock", $"Lock '{worldInteractiveObject.Id}' wants {Dbg.Name(worldInteractiveObject.KeyId)}, no real key on you. "
@@ -135,7 +132,7 @@ internal static class GetKeyPatch
 /// of the call and put back in the finalizer, which runs even if the call throws. The game's own
 /// code therefore still does the use counting and the discard at the last use - nothing of it is
 /// reimplemented here. Nothing else in the game reads a lock's <c>KeyId</c> (checked against the
-/// 4.1 client assembly), so the swap is invisible outside the call.
+/// client assembly), so the swap is invisible outside the call.
 /// </summary>
 internal static class UnlockSwap
 {
@@ -223,7 +220,7 @@ internal static class ExfilHasItemPatch
     [HarmonyPostfix]
     private static void Postfix(HasItemRequirement __instance, Player player, ExfiltrationPoint point, ref bool __result)
     {
-        if (__result || player?.Profile?.Inventory is null)
+        if (__result || player == null || player.Profile?.Inventory is null)
         {
             return;
         }
@@ -236,7 +233,7 @@ internal static class ExfilHasItemPatch
                 return;
             }
 
-            if (player.Profile.Inventory.GetAllItemByTemplate(treasure).Any())
+            if (player.Profile.Inventory.GetAllItemByTemplate(treasure).ToManagedList().Count > 0)
             {
                 __result = true;
             }
@@ -255,32 +252,52 @@ internal static class ExfilHasItemPatch
 /// While you stand in an extract zone, the game re-checks its item requirement only when an item
 /// that "affects" it is added or removed. Treat the stand-in treasure as affecting it too, so
 /// picking one up (or dropping it) inside the zone updates the extract like the real key would.
+/// The game's own checks (<c>Add/RemoveOperationAffectRequirement</c>) are compiled into these two
+/// event handlers, so the handlers are what has to be patched.
 /// </summary>
 internal static class ExfilItemEvent
 {
-    public static void Check(InventoryRequirements requirement, Item? item, ref bool result)
+    public static void Check(InventoryRequirements.__c__DisplayClass3_0 zone, Item? item)
     {
-        var template = item?.StringTemplateId;
-        if (!result && TreasureIds.IsTreasure(template)
-            && TreasureLocks.TreasureFor(requirement.Id, unknownIsKey: false) == template)
+        try
         {
-            result = true;
+            var template = item?.StringTemplateId;
+            var wanted = zone.__4__this?.Id;
+            if (TreasureIds.IsTreasure(template) && template != wanted
+                && TreasureLocks.TreasureFor(wanted, unknownIsKey: false) == template)
+            {
+                zone.point.Proceed(zone.player);
+            }
+        }
+        catch (Exception ex)
+        {
+            TreasurePlugin.Log?.LogWarning($"Exfil item check failed: {ex.Message}");
         }
     }
 }
 
-[HarmonyPatch(typeof(InventoryRequirements), nameof(InventoryRequirements.AddOperationAffectRequirement))]
+[HarmonyPatch(typeof(InventoryRequirements.__c__DisplayClass3_0), nameof(InventoryRequirements.__c__DisplayClass3_0._Enter_b__0))]
 internal static class ExfilItemAddedPatch
 {
     [HarmonyPostfix]
-    private static void Postfix(InventoryRequirements __instance, AddItemEventArgs args, ref bool __result) =>
-        ExfilItemEvent.Check(__instance, args?.Item, ref __result);
+    private static void Postfix(InventoryRequirements.__c__DisplayClass3_0 __instance, AddItemEventArgs args)
+    {
+        if (args?.Status == CommandStatus.Succeed)
+        {
+            ExfilItemEvent.Check(__instance, args.Item);
+        }
+    }
 }
 
-[HarmonyPatch(typeof(InventoryRequirements), nameof(InventoryRequirements.RemoveOperationAffectRequirement))]
+[HarmonyPatch(typeof(InventoryRequirements.__c__DisplayClass3_0), nameof(InventoryRequirements.__c__DisplayClass3_0._Enter_b__1))]
 internal static class ExfilItemRemovedPatch
 {
     [HarmonyPostfix]
-    private static void Postfix(InventoryRequirements __instance, RemoveItemEventArgs args, ref bool __result) =>
-        ExfilItemEvent.Check(__instance, args?.Item, ref __result);
+    private static void Postfix(InventoryRequirements.__c__DisplayClass3_0 __instance, RemoveItemEventArgs args)
+    {
+        if (args?.Status == CommandStatus.Succeed)
+        {
+            ExfilItemEvent.Check(__instance, args.Item);
+        }
+    }
 }
