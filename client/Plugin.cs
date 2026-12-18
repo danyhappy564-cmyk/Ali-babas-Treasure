@@ -73,7 +73,13 @@ public class TreasurePlugin : BasePlugin
             }
         };
 
-        new Harmony(PluginGuid).PatchAll(typeof(TreasurePlugin).Assembly);
+        // SPT 5.0: patches go through ModulePatch (mods that patch with PatchAll get disabled, SPT0014). One missing target must not take the rest down.
+        foreach (var patch in new ModulePatch[] { new GetKeyPatch(), new WorldInteractiveObjectUnlockPatch(), new KeycardDoorUnlockPatch(),
+                     new ExfilHasItemPatch(), new ExfilItemAddedPatch(), new ExfilItemRemovedPatch(), new TooltipPatch() })
+        {
+            try { patch.Enable(); }
+            catch (Exception ex) { Logger.LogError($"{patch.GetType().Name} failed: {ex.Message}"); }
+        }
         PluginRunner.Start(this, update: Update);
         Logger.LogInfo("Ali Baba's Treasure loaded - 열려라, 참깨!");
     }

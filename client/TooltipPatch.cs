@@ -21,10 +21,12 @@ namespace AlibabaTreasure.Client;
 /// an F12 change shows at once. The passes label the count as entries ("남은 입장 횟수 3/10회").
 /// </para>
 /// </remarks>
-[HarmonyPatch(typeof(KeyComponent), MethodType.Constructor, new[] { typeof(Item), typeof(IKeyComponentTemplate) })]
-internal static class TooltipPatch
+// SPT 5.0: patches go through ModulePatch (mods that patch with [HarmonyPatch]/PatchAll get disabled, SPT0014)
+internal class TooltipPatch : ModulePatch
 {
-    [HarmonyPostfix]
+    protected override System.Reflection.MethodBase GetTargetMethod() => AccessTools.Constructor(typeof(KeyComponent), new[] { typeof(Item), typeof(IKeyComponentTemplate) });
+
+    [PatchPostfix]
     private static void Postfix(KeyComponent __instance, Item item, IKeyComponentTemplate template)
     {
         try

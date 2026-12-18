@@ -84,10 +84,12 @@ internal static class TreasureLocks
 /// real key, this hands back a treasure that opens the lock instead - a real key is always
 /// preferred, so the treasure's uses are only spent when nothing else would work.
 /// </summary>
-[HarmonyPatch(typeof(PlayerOwner), nameof(PlayerOwner.GetKey))]
-internal static class GetKeyPatch
+// SPT 5.0: patches go through ModulePatch (mods that patch with [HarmonyPatch]/PatchAll get disabled, SPT0014)
+internal class GetKeyPatch : ModulePatch
 {
-    [HarmonyPostfix]
+    protected override System.Reflection.MethodBase GetTargetMethod() => AccessTools.Method(typeof(PlayerOwner), nameof(PlayerOwner.GetKey));
+
+    [PatchPostfix]
     private static void Postfix(PlayerOwner __instance, WorldInteractiveObject worldInteractiveObject, ref KeyComponent __result)
     {
         if (__result != null || worldInteractiveObject == null || string.IsNullOrEmpty(worldInteractiveObject.KeyId))
@@ -180,14 +182,16 @@ internal static class UnlockSwap
 }
 
 /// <summary>Plain locks: doors, trunks, lootable containers, switches.</summary>
-[HarmonyPatch(typeof(WorldInteractiveObject), nameof(WorldInteractiveObject.UnlockOperation))]
-internal static class WorldInteractiveObjectUnlockPatch
+// SPT 5.0: patches go through ModulePatch (mods that patch with [HarmonyPatch]/PatchAll get disabled, SPT0014)
+internal class WorldInteractiveObjectUnlockPatch : ModulePatch
 {
-    [HarmonyPrefix]
+    protected override System.Reflection.MethodBase GetTargetMethod() => AccessTools.Method(typeof(WorldInteractiveObject), nameof(WorldInteractiveObject.UnlockOperation));
+
+    [PatchPrefix]
     private static void Prefix(WorldInteractiveObject __instance, KeyComponent key, ref string? __state) =>
         UnlockSwap.Prefix(__instance, key, ref __state);
 
-    [HarmonyFinalizer]
+    [PatchFinalizer]
     private static void Finalizer(WorldInteractiveObject __instance, KeyComponent key, string? __state, Exception? __exception) =>
         UnlockSwap.Finalizer(__instance, key, __state, __exception);
 }
@@ -197,14 +201,16 @@ internal static class WorldInteractiveObjectUnlockPatch
 /// it needs its own patch. The reader's "Try keycard" menu already lists every keycard you carry,
 /// the treasure keycard included.
 /// </summary>
-[HarmonyPatch(typeof(KeycardDoor), nameof(KeycardDoor.UnlockOperation))]
-internal static class KeycardDoorUnlockPatch
+// SPT 5.0: patches go through ModulePatch (mods that patch with [HarmonyPatch]/PatchAll get disabled, SPT0014)
+internal class KeycardDoorUnlockPatch : ModulePatch
 {
-    [HarmonyPrefix]
+    protected override System.Reflection.MethodBase GetTargetMethod() => AccessTools.Method(typeof(KeycardDoor), nameof(KeycardDoor.UnlockOperation));
+
+    [PatchPrefix]
     private static void Prefix(WorldInteractiveObject __instance, KeyComponent key, ref string? __state) =>
         UnlockSwap.Prefix(__instance, key, ref __state);
 
-    [HarmonyFinalizer]
+    [PatchFinalizer]
     private static void Finalizer(WorldInteractiveObject __instance, KeyComponent key, string? __state, Exception? __exception) =>
         UnlockSwap.Finalizer(__instance, key, __state, __exception);
 }
@@ -214,10 +220,12 @@ internal static class KeycardDoorUnlockPatch
 /// item anywhere in your inventory) also passes when you carry the treasure that stands in for
 /// it. Nothing is spent - the vanilla requirement does not spend the real key either.
 /// </summary>
-[HarmonyPatch(typeof(HasItemRequirement), nameof(HasItemRequirement.Met))]
-internal static class ExfilHasItemPatch
+// SPT 5.0: patches go through ModulePatch (mods that patch with [HarmonyPatch]/PatchAll get disabled, SPT0014)
+internal class ExfilHasItemPatch : ModulePatch
 {
-    [HarmonyPostfix]
+    protected override System.Reflection.MethodBase GetTargetMethod() => AccessTools.Method(typeof(HasItemRequirement), nameof(HasItemRequirement.Met));
+
+    [PatchPostfix]
     private static void Postfix(HasItemRequirement __instance, Player player, ExfiltrationPoint point, ref bool __result)
     {
         if (__result || player == null || player.Profile?.Inventory is null)
@@ -276,10 +284,12 @@ internal static class ExfilItemEvent
     }
 }
 
-[HarmonyPatch(typeof(InventoryRequirements.__c__DisplayClass3_0), nameof(InventoryRequirements.__c__DisplayClass3_0._Enter_b__0))]
-internal static class ExfilItemAddedPatch
+// SPT 5.0: patches go through ModulePatch (mods that patch with [HarmonyPatch]/PatchAll get disabled, SPT0014)
+internal class ExfilItemAddedPatch : ModulePatch
 {
-    [HarmonyPostfix]
+    protected override System.Reflection.MethodBase GetTargetMethod() => AccessTools.Method(typeof(InventoryRequirements.__c__DisplayClass3_0), nameof(InventoryRequirements.__c__DisplayClass3_0._Enter_b__0));
+
+    [PatchPostfix]
     private static void Postfix(InventoryRequirements.__c__DisplayClass3_0 __instance, AddItemEventArgs args)
     {
         if (args?.Status == CommandStatus.Succeed)
@@ -289,10 +299,12 @@ internal static class ExfilItemAddedPatch
     }
 }
 
-[HarmonyPatch(typeof(InventoryRequirements.__c__DisplayClass3_0), nameof(InventoryRequirements.__c__DisplayClass3_0._Enter_b__1))]
-internal static class ExfilItemRemovedPatch
+// SPT 5.0: patches go through ModulePatch (mods that patch with [HarmonyPatch]/PatchAll get disabled, SPT0014)
+internal class ExfilItemRemovedPatch : ModulePatch
 {
-    [HarmonyPostfix]
+    protected override System.Reflection.MethodBase GetTargetMethod() => AccessTools.Method(typeof(InventoryRequirements.__c__DisplayClass3_0), nameof(InventoryRequirements.__c__DisplayClass3_0._Enter_b__1));
+
+    [PatchPostfix]
     private static void Postfix(InventoryRequirements.__c__DisplayClass3_0 __instance, RemoveItemEventArgs args)
     {
         if (args?.Status == CommandStatus.Succeed)
