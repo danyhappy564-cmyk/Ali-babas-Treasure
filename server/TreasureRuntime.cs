@@ -1,7 +1,10 @@
+using HarmonyLib;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Generators.Ragfair;
 using SPTarkov.Server.Core.Helpers.Bot;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Helpers.Traders;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
@@ -23,7 +26,9 @@ public class TreasureRuntime(
     BotGeneratorHelper botGeneratorHelper,
     TreasurePools pools,
     RagfairOfferService ragfairOfferService,
-    RagfairOfferGenerator ragfairOfferGenerator
+    RagfairOfferGenerator ragfairOfferGenerator,
+    HandbookHelper handbookHelper,
+    TraderHelper traderHelper
 )
 {
     private bool _patched;
@@ -138,8 +143,32 @@ public class TreasureRuntime(
                 handbook.Price = after.Price;
             }
 
+            DropCachedPrices(itemId);
             RefreshFleaOffers(itemId);
             changes.Add($"{label} price {after.Price:N0}");
+        }
+    }
+
+    /// <summary>
+    /// The server remembers every handbook price and the best price a trader pays for an item from the first time it was
+    /// asked. No offer goes below that trader price, so without this a lowered price would only show after a restart.
+    /// </summary>
+    private void DropCachedPrices(MongoId itemId)
+    {
+        try
+        {
+            // Null: built again from the handbook the next time a price is needed
+            AccessTools.Field(typeof(HandbookHelper), "_handbookPriceCache").SetValue(handbookHelper, null);
+
+            var best = (Dictionary<MongoId, double>)AccessTools.Field(typeof(TraderHelper), "HighestTraderPriceItems").GetValue(traderHelper)!;
+            lock ((Lock)AccessTools.Field(typeof(TraderHelper), "HighestPriceLock").GetValue(traderHelper)!)
+            {
+                best.Remove(itemId);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"{TreasureMod.LogPrefix} could not reset the remembered prices of {itemId}, a lower price may need a server restart: {ex.Message}");
         }
     }
 

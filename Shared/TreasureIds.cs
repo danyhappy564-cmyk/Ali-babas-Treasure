@@ -47,7 +47,7 @@ internal static class TreasureIds
     public const string LabyrinthPassCloneSource = LabyrinthAccessKeycardId;
 
     /// <summary>
-    /// The vanilla marked keys (4.1.6 database: every mechanical key whose English name contains
+    /// The vanilla marked keys (every mechanical key whose English name contains
     /// "marked"). The server adds any modded key named the same way at run time; this list is the
     /// fallback the client uses until the server has answered.
     /// </summary>

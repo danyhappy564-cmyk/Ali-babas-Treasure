@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Threading;
 using BepInEx;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
@@ -16,8 +17,8 @@ namespace AlibabaTreasure.Client;
 /// handled by the server's entry-key list), and is the F12 front end
 /// for the server mod's prices, uses and spawn chances.
 /// </summary>
-[BepInPlugin(PluginGuid, "Ali Baba's Treasure", "1.5.0")]
-public class TreasurePlugin : BaseUnityPlugin
+[BepInPlugin(PluginGuid, "Ali Baba's Treasure", "2.0.0")]
+public class TreasurePlugin : BasePlugin
 {
     public const string PluginGuid = "com.rf.alibabatreasure.client";
 
@@ -25,7 +26,9 @@ public class TreasurePlugin : BaseUnityPlugin
     private const float FetchRetrySeconds = 3f;
     private const int FetchAttempts = 40;
 
-    internal static ManualLogSource? Log;
+    internal static new ManualLogSource? Log;
+
+    private ManualLogSource Logger => Log!;
 
     private TreasureSettings _settings = null!;
     private readonly ConcurrentQueue<Action> _mainThread = new();
@@ -45,9 +48,9 @@ public class TreasurePlugin : BaseUnityPlugin
     private ItemFactory? _tunedFactory;
     private float _nextTemplateCheckAt;
 
-    private void Awake()
+    public override void Load()
     {
-        Log = Logger;
+        Log = base.Log;
         _settings = new TreasureSettings(Config);
         Dbg.On = _settings.Debug.Value;
         _settings.Debug.SettingChanged += (_, _) =>
@@ -70,7 +73,14 @@ public class TreasurePlugin : BaseUnityPlugin
             }
         };
 
-        new Harmony(PluginGuid).PatchAll(typeof(TreasurePlugin).Assembly);
+        // SPT 5.0: patches go through ModulePatch (mods that patch with PatchAll get disabled, SPT0014). One missing target must not take the rest down.
+        foreach (var patch in new ModulePatch[] { new GetKeyPatch(), new WorldInteractiveObjectUnlockPatch(), new KeycardDoorUnlockPatch(),
+                     new ExfilHasItemPatch(), new ExfilItemAddedPatch(), new ExfilItemRemovedPatch(), new TooltipPatch() })
+        {
+            try { patch.Enable(); }
+            catch (Exception ex) { Logger.LogError($"{patch.GetType().Name} failed: {ex.Message}"); }
+        }
+        PluginRunner.Start(this, update: Update);
         Logger.LogInfo("Ali Baba's Treasure loaded - 열려라, 참깨!");
     }
 
@@ -252,7 +262,7 @@ public class TreasurePlugin : BaseUnityPlugin
         }
 
         var factory = Singleton<ItemFactory>.Instance;
-        if (!_usesDirty && ReferenceEquals(factory, _tunedFactory))
+        if (!_usesDirty && Il2.Same(factory, _tunedFactory))
         {
             return;
         }
@@ -271,7 +281,7 @@ public class TreasurePlugin : BaseUnityPlugin
 
     private static bool Tune(ItemFactory factory, string id, int maximumUses)
     {
-        if (!factory.ItemTemplates.TryGetValue(id, out var template) || template is not KeyTemplate keyTemplate)
+        if (!factory.ItemTemplates.TryGetValue(id, out var template) || !Il2.Is<KeyTemplate>(template, out var keyTemplate))
         {
             Dbg.Once("tune:" + id, $"Template {id} not in the client's item table yet (server mod missing or still loading).");
             return false;

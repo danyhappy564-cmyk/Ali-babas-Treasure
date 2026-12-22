@@ -19,7 +19,7 @@ namespace AlibabaTreasure.Server;
 /// already in the client and there is no bundle to ship (same approach as SJ-0 Nocturne).
 /// </para>
 /// <para>
-/// Runs at <see cref="OnLoadOrder.Preload"/>: SPT 4.1's database integrity check snapshots the item
+/// Runs at <see cref="OnLoadOrder.Preload"/>: the database integrity check snapshots the item
 /// table once profiles load and kills the server if anything appears after that (kb 1.4). It is
 /// also before the fence assort, the flea and every loot cache are built, so the blacklists below
 /// are in place before anything reads them.
@@ -34,7 +34,8 @@ public class TreasureMod(
     TemplateTable templates,
     LocaleTable locales,
     LocationTable locationTable,
-    ItemConfig itemConfig
+    ItemConfig itemConfig,
+    RagfairConfig ragfairConfig
 ) : IOnLoad
 {
     internal const string LogPrefix = "[AlibabaTreasure]";
@@ -222,7 +223,9 @@ public class TreasureMod(
             Price = settings.Price,
         });
 
-        // The flea prices offers from this table, not from the handbook, so both are set.
+        // The server works its flea prices out as handbook price x a multiplier (1.5, keycards 2.5). Factor 1 keeps the
+        // price from the settings. The price table is set as well, that is the one a later change from F12 goes to.
+        ragfairConfig.Dynamic.GenerateBaseFleaPrices.ItemTplMultiplierOverride[itemId] = 1;
         templates.Prices[itemId] = settings.Price;
 
         RegisterLocales(definition);
@@ -309,7 +312,7 @@ public class TreasureMod(
     }
 
     /// <summary>
-    /// Locales are lazy in 4.1: a transformer runs whenever a language is first deserialised, so
+    /// Locales are lazy: a transformer runs whenever a language is first deserialised, so
     /// nothing is forced to load at boot. Korean gets the Korean text, every other language English.
     /// </summary>
     private void RegisterLocales(ItemDefinition definition)
