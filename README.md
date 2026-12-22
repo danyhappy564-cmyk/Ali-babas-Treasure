@@ -8,6 +8,9 @@
 모든 문을 여는 키카드·열쇠와, 여러 번 쓰는 연구소·래버린스 출입증을 플리마켓에 추가하는 모드입니다.
 
 **현재 기준 SPT 5.0** · **제작자:** R_F · **라이선스:** MIT ([LICENSE](LICENSE))
+
+SPT 4.1을 쓰시면 [이전 판(1.5.0)](https://github.com/danyhappy564-cmyk/Ali-babas-Treasure/releases/tag/1.5.0)을 받으십시오. 소스는 [`4.1` 브랜치](https://github.com/danyhappy564-cmyk/Ali-babas-Treasure/tree/refs/heads/4.1)에 있습니다.
+
 **컨셉 참고:** TheBoogle — [SkeletonKeySPT](https://github.com/TheBoogle/SkeletonKeySPT). 코드는 가져오지 않고 새로 작성했습니다.
 
 ## 변경 이력

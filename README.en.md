@@ -8,6 +8,9 @@
 Adds a keycard and keys that open every door, plus reusable passes for The Lab and The Labyrinth, to the flea market.
 
 **Built for SPT 5.0** · **Author:** R_F · **License:** MIT ([LICENSE](LICENSE))
+
+On SPT 4.1, use the [previous release (1.5.0)](https://github.com/danyhappy564-cmyk/Ali-babas-Treasure/releases/tag/1.5.0). Its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Ali-babas-Treasure/tree/refs/heads/4.1).
+
 **Concept:** TheBoogle — [SkeletonKeySPT](https://github.com/TheBoogle/SkeletonKeySPT). Written from scratch, no code was taken from it.
 
 ## Changelog
