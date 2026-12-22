@@ -19,9 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0-pre.*" ExcludeAssets="runtime" />
-    <PackageReference Include="SPTushonka.DI" Version="5.0.0-pre.*" ExcludeAssets="runtime" />
-    <PackageReference Include="SPTushonka.Reflection" Version="5.0.0-pre.*" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Reflection" Version="5.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!-- A Release build also builds the client and drops one ready-to-ship archive in release/. Skip with -p:SkipPackage=true. -->
